@@ -117,6 +117,7 @@ const DIC=Object.fromEntries("طراح و توسعه‌دهنده: جلال صا
 Object.assign(DIC,{'رنگ‌آمیزی: روشن':'Coloring: on','رنگ‌آمیزی: خاموش':'Coloring: off','آینهٔ خودکار: روشن':'Auto mirror: on','آینهٔ خودکار: خاموش':'Auto mirror: off','کمرنگ کردن':'Fade','فقط خط قرینه':'Symmetry line only','پررنگ کردن':'Full strength','خط قرینه: افقی':'Axis: horizontal','خط قرینه: عمودی':'Axis: vertical','با دستگیرهٔ ✥ خط قرینه را روی شکل بیندازید':'Drag ✥ to place the symmetry line on a shape'});
 DIC['وزیر متن']='Vazirmatn';
 Object.assign(DIC,{'متوازی‌الاضلاع':'Parallelogram','▱ متوازی‌الاضلاع':'▱ Parallelogram','گوشه‌ها: خاموش':'Corners: off','گوشه‌ها: روشن':'Corners: on','گوشه‌ها: تغییر اندازه':'Corners: resize','گوشه‌ها: تغییر شکل':'Corners: reshape'});
+Object.assign(DIC,{'صاف: افقی':'Level: horizontal','صاف: عمودی':'Level: vertical','وسط‌چین':'Center','راهنمای تراز: روشن':'Snap guides: on','راهنمای تراز: خاموش':'Snap guides: off'});
 function TR(t){if(!EN_||!t)return t;const c=t.trim();if(DIC[c])return t.replace(c,DIC[c]);const m=c.match(/^([^A-Za-z\u0621-\u06CC۰-۹]*)(.*)$/);if(m&&DIC[m[2]])return m[1]+DIC[m[2]];
  return t.replace(/\s*\|\s*نمونهٔ.*/,'').replace(/^فونت «(.*)» حذف شود؟$/,'Delete font “$1”?').replace(/^درس «(.*)» حذف شود؟$/,'Delete lesson “$1”?').replace('فونت اضافه شد:','Fonts added:').replace('(بعضی فایل‌ها خوانده نشد)','(some files failed)').replace(/^درس (?=[۰-۹])/,'Lesson ').replace(/ از /,' / ').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d))}
 function setLang(){try{localStorage.lang=EN_?'fa':'en'}catch(e){return}clearTimeout(st);snap();save();setTimeout(()=>location.reload(),500)}
@@ -246,6 +247,21 @@ function startCorner(o,i){const o0=JSON.parse(JSON.stringify(o)),draw=()=>{rende
   hd={m:q=>{const l=toLocal(o0,q.x,q.y),nw=Math.max(15,(l[0]-Q[0])*sx),nh=Math.max(15,(l[1]-Q[1])*sy),cx=Q[0]+sx*nw/2,cy=Q[1]+sy*nh/2,[x,y]=toWorld(o0,cx,cy);
     if(isPoly(o0)){toPoly(o);const P=polyPts(o0);o.pts=P.map(p=>[(p[0]-m[0])*nw/ow,(p[1]-m[1])*nh/oh])}o.w=nw;o.h=nh;o.x=x;o.y=y;draw()}}}
 
+/* ---------- alignment guides ---------- */
+let snapOn=true,guides={},snapT=null;
+function worldBox(o){const b=L.querySelector(`[data-id="${o.id}"] .c`).getBBox(),P=[[b.x,b.y],[b.x+b.width,b.y],[b.x+b.width,b.y+b.height],[b.x,b.y+b.height]].map(q=>toWorld(o,...q)),x=P.map(p=>p[0]),y=P.map(p=>p[1]);
+  return[Math.min(...x),Math.min(...y),Math.max(...x),Math.max(...y)]}
+function snapTargets(o){const x=[ctr.x],y=[ctr.y];for(const n of objs){if(n===o||n.pdf||!['shape','img','text','stroke','tg','sym','symg'].includes(n.t))continue;const[a,b,c,d]=worldBox(n);x.push(a,(a+c)/2,c);y.push(b,(b+d)/2,d);
+  if(n.t=='shape'&&!isLine(n)&&n.k!='circle')(n.k=='rect'?boxPts(n):polyPts(n)).forEach(p=>{const q=toWorld(n,...p);x.push(q[0]);y.push(q[1])})}return{x,y}}
+function near(vals,T){let best=null;for(const v of vals)for(const t of T){const d=t-v;if(Math.abs(d)<8/K&&(!best||Math.abs(d)<Math.abs(best.d)))best={d,t}}return best}
+function snapMove(o){guides={};if(!snapOn)return;snapT??=snapTargets(o);const[a,b,c,d]=worldBox(o),x=near([a,(a+c)/2,c],snapT.x),y=near([b,(b+d)/2,d],snapT.y);
+  if(x){o.x+=x.d;guides.x=x.t}if(y){o.y+=y.d;guides.y=y.t}}
+function snapPoint(q,T){guides={};if(!snapOn)return q;const x=near([q.x],T.x),y=near([q.y],T.y);if(x)guides.x=x.t;if(y)guides.y=y.t;return{x:x?x.t:q.x,y:y?y.t:q.y}}
+function guideSvg(){const st={stroke:'#e91e63','stroke-width':1.5/K,'stroke-dasharray':`${6/K} ${4/K}`,'pointer-events':'none',class:'guide'};
+  return(guides.x!=null?E('line',{x1:guides.x,y1:VY,x2:guides.x,y2:VY+H/K,...st}):'')+(guides.y!=null?E('line',{x1:VX,y1:guides.y,x2:VX+W/K,y2:guides.y,...st}):'')}
+function level(o,r){o.rot=r;upd(o)}
+function centre(o){const[a,,c]=worldBox(o);o.x+=ctr.x-(a+c)/2;upd(o)}
+
 /* ---------- symmetry grid ---------- */
 const SYM={symg:{s:26,nc:12,nr:10},sym:{s:24,nc:12,nr:8}};
 function symDraw(o){const{s,nc,nr}=SYM[o.t],x0=-nc*s/2,y0=-nr*s/2,w=nc*s,h=nr*s,f=o.fade||0;let d='',c='';
@@ -284,7 +300,7 @@ function drawSel(){O.innerHTML=closeBadges();const o=get(sel);if(!o)return;const
  if(o.t=='cmp'){const q=toWorld(o,o.r*Math.cos(o.th),o.r*Math.sin(o.th));s+=Hd(q[0],q[1],'cmp','#fb8c00','✎')}
  if(o.t=='clk'){const ha=((o.hh%12)*30+o.mm*.5)*PI/180,ma=o.mm*6*PI/180,h2=toWorld(o,38*Math.sin(ha),-38*Math.cos(ha)),m2=toWorld(o,60*Math.sin(ma),-60*Math.cos(ma));s+=Hd(h2[0],h2[1],'ck','transparent','',{'data-w':'h',stroke:'none'})+Hd(m2[0],m2[1],'ck','transparent','',{'data-w':'m',stroke:'none'})}
   if(SYM[o.t]){const m=toWorld(o,b.x+b.width/2,b.y+b.height+p+22);s+=Hd(m[0],m[1],'mv','#1565c0','✥')}
-  O.innerHTML+=s}
+  O.innerHTML+=s+guideSvg()}
 function select(id){if(id!==sel)edm=0;sel=id;selA=null;drawSel();ctxb()}
 const IM=[],IMap=new Map();
 const pack=v=>JSON.stringify(v,(k,x)=>{if(typeof x=='string'&&x.length>500&&(x.startsWith('data:')||x.startsWith('url('))){if(!IMap.has(x))IMap.set(x,IM.push(x)-1);return'@@'+IMap.get(x)}return x});
@@ -305,6 +321,7 @@ const upd=o=>{render(o);drawSel();commit();ctxb()};
 const clean=l=>l.replace(/\p{Extended_Pictographic}\uFE0F?\s*/gu,'');
 function ctxb(){penUI();const o=get(sel),c=$('#ctx');c.innerHTML='';if(!o){c.hidden=true;return}c.hidden=false;const A=[],t=o.t;
  if(t=='shape'){const two=isLine(o)||o.k=='circle';A.push([['گوشه‌ها: خاموش',two?'گوشه‌ها: روشن':'گوشه‌ها: تغییر اندازه','گوشه‌ها: تغییر شکل'][edm],()=>{edm=(edm+1)%(two?2:3);drawSel();ctxb()}])}
+ if(['shape','stroke','text','img'].includes(t)&&!o.pdf)A.push(['صاف: افقی',()=>level(o,0)],['صاف: عمودی',()=>level(o,90)],['وسط‌چین',()=>centre(o)],[snapOn?'راهنمای تراز: روشن':'راهنمای تراز: خاموش',()=>{snapOn=!snapOn;ctxb()}]);
  if(t=='shape'&&o.k!='line'&&o.k!='arrow')A.push(['🎨 پرکردن: '+['بدون','شفاف','هاشور','توپر'][o.f||0],()=>{o.f=((o.f||0)+1)%4;if(o.f>1)o.fc=o.fc||col;upd(o)}]);
  if(t=='img'&&o.pdf)A.push(['◀ صفحهٔ قبل',()=>goPage(pdfSt.pg-1)],[fa(o.pg)+' از '+fa(o.np),()=>{}],['صفحهٔ بعد ▶',()=>goPage(pdfSt.pg+1)]);
  if(t=='emo')A.push(['A＋',()=>{o.size*=1.2;upd(o)}],['A－',()=>{o.size/=1.2;upd(o)}],['➕ ۵ تا کپی',()=>{for(let i=1;i<=5;i++){const n=JSON.parse(JSON.stringify(o));n.x+=i*o.size*o.s*1.05;add(n,{nc:1,ks:1})}commit()}]);
@@ -552,8 +569,8 @@ const pt=e=>({x:VX+e.clientX/K,y:VY+e.clientY/K});
 function startHandle(h,t,p){const o=get(sel);if(!o)return;
  if(h=='del'){del(o.id);pid=null;return}
  const d0=Math.hypot(p.x-o.x,p.y-o.y)||1,a0=Math.atan2(p.y-o.y,p.x-o.x),s0=o.s,r0=o.rot;
- if(h=='corner'){startCorner(o,+t.dataset.i);return}
- if(h=='mv'){const ox=o.x,oy=o.y;hd={m:q=>{o.x=ox+q.x-p.x;o.y=oy+q.y-p.y;setT(o);drawSel()}}}
+ if(h=='corner'){const i=+t.dataset.i;startCorner(o,i);const T=snapTargets(o),move=hd.m;cornerPts(o).forEach((c,n)=>{if(n!=i&&(edm==2||isLine(o))){const q=toWorld(o,...c);T.x.push(q[0]);T.y.push(q[1])}});hd.m=q=>move(snapPoint(q,T));return}
+ if(h=='mv'){const ox=o.x,oy=o.y;hd={m:q=>{o.x=ox+q.x-p.x;o.y=oy+q.y-p.y;setT(o);snapMove(o);setT(o);drawSel()}}}
   else if(h=='scale')hd={m:q=>{o.s=clamp(s0*Math.hypot(q.x-o.x,q.y-o.y)/d0,.15,12);setT(o);drawSel()}};
  else if(h=='rot')hd={m:q=>{let r=r0+(Math.atan2(q.y-o.y,q.x-o.x)-a0)*180/PI;const n=Math.round(r/15)*15;if(Math.abs(r-n)<3)r=n;o.rot=r;setT(o);drawSel()}};
  else if(h=='na'){const i=+t.dataset.i,w=t.dataset.w;selA=i;hd={m:q=>{const l=toLocal(o,q.x,q.y),g=nlG(o);o.ar[i][w]=clamp(Math.round((l[0]-g.x0)/g.st),0,10);render(o);drawSel()}}}
@@ -571,7 +588,8 @@ board.addEventListener('pointerdown',e=>{if(pid!==null)return;pid=e.pointerId;bo
  if(manual){manualTap(p);return}
  if(PM.includes(mode)){ptrMove({x:e.clientX,y:e.clientY-(e.pointerType=='mouse'?0:80)});return}
  if(mode=='pen'||mode=='hl'){drawing=[[p.x,p.y]];const hl=mode=='hl';LV.setAttribute('stroke',col);LV.setAttribute('stroke-width',hl?hlw():lw);LV.setAttribute('stroke-opacity',hl?.35:1);LV.setAttribute('d',`M${p.x} ${p.y}l.1 0`);return}
- const g=e.target.closest?.('[data-id]'),o=g&&get(+g.dataset.id);
+ let g=e.target.closest?.('[data-id]'),o=g&&get(+g.dataset.id);
+ if(!o&&mode=='select'){const n=get(sel);if(n&&n.t=='shape'){const[a,b,c,d]=worldBox(n);if(p.x>=a&&p.x<=c&&p.y>=b&&p.y<=d)o=n}}
  if(o&&SYM[o.t]&&['select','bucket','erase'].includes(mode)){const c=symCell(o,p),er=mode=='erase';
     if(c&&(o.fade||0)<2&&(mode!='select'||o.paint!==0)&&(!er||o.cells?.[c])){if(mode=='select'&&sel!==o.id)select(o.id);symPaint(o,p,er);return}
     if(er)return}
@@ -583,8 +601,8 @@ board.addEventListener('pointermove',e=>{if(!hd&&PM.includes(mode)&&(e.pointerTy
  if(hd){hd.m(p);return}
  if(drawing){const l=drawing[drawing.length-1];if(Math.hypot(p.x-l[0],p.y-l[1])>=2.5){drawing.push([p.x,p.y]);LV.setAttribute('d',LV.getAttribute('d')+`L${p.x} ${p.y}`)}return}
  if(eraseOn){const g=document.elementFromPoint(e.clientX,e.clientY)?.closest?.('[data-id]'),o=g&&get(+g.dataset.id);if(o&&SYM[o.t]){const c=symCell(o,p);if(c&&o.cells?.[c]){symSet(o,c,null);commit()}}else if(o)del(o.id);return}
- if(drag){const dx=p.x-drag.sx,dy=p.y-drag.sy;if(!drag.moved&&Math.hypot(dx,dy)>6)drag.moved=true;if(drag.moved){drag.o.x=drag.ox+dx;drag.o.y=drag.oy+dy;setT(drag.o);drawSel()}}});
-function up(e){if(e.pointerId!==pid)return;pid=null;if(tw){const s=tw;tw=null;swipe(e.clientX-s.x,e.clientY-s.y);return}if(mode=='laser'&&e.pointerType!='mouse')setTimeout(()=>ptr.style.display='none',700);
+ if(drag){const dx=p.x-drag.sx,dy=p.y-drag.sy;if(!drag.moved&&Math.hypot(dx,dy)>6)drag.moved=true;if(drag.moved){drag.o.x=drag.ox+dx;drag.o.y=drag.oy+dy;setT(drag.o);snapMove(drag.o);setT(drag.o);drawSel()}}});
+function up(e){if(e.pointerId!==pid)return;pid=null;snapT=null;if(guides.x!=null||guides.y!=null){guides={};drawSel()}if(tw){const s=tw;tw=null;swipe(e.clientX-s.x,e.clientY-s.y);return}if(mode=='laser'&&e.pointerType!='mouse')setTimeout(()=>ptr.style.display='none',700);
  if(hd){hd.e&&hd.e();const nc=hd.nc;hd=null;if(!nc)commit();ctxb();return}
  if(drawing){const P=drawing;drawing=null;LV.setAttribute('d','');mode=='hl'?finishHl(P):finishStroke(P);return}
  if(eraseOn){eraseOn=false;return}
