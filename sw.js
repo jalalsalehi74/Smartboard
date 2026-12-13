@@ -1,5 +1,5 @@
 // با هر بار انتشار نسخهٔ جدید، شمارهٔ V را بالا ببرید
-const V='board-v13';
+const V='board-v14';
 const SHELL=['./','f03.woff2','index.html','manifest.webmanifest'];
 const LIBS=['https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js','https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js','https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'];
 const CDN=['cdnjs.cloudflare.com','cdn.jsdelivr.net','fonts.googleapis.com','fonts.gstatic.com'];
