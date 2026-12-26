@@ -104,7 +104,7 @@ html,body,button,input,select,textarea,#board{font-family:Vazirmatn,VazirLocal,T
 <div id="top"><div class="row" id="pages"></div><div class="row" id="ctx" hidden></div></div>
 <div id="ui"><div id="menu" hidden></div><div id="pen" hidden></div><div class="row" id="bar"></div></div>
 <div id="ins" hidden><img src="icon-192.png" alt=""><span id="insm">Smartboard را روی دستگاه نصب کنید</span><button class="b s" id="insb">نصب</button><button class="b s" id="insx">✕</button></div>
-<div class="ov" id="lib" hidden><div><h3>درس‌های من</h3><input id="ln" placeholder="نام درس"><button class="b s" id="lsave">ذخیرهٔ درس فعلی</button><div id="llist"></div><button class="b s" id="lins">نصب برنامه روی دستگاه</button><button class="b s" id="lwipe" style="color:#c62828">حذف همهٔ اطلاعات برنامه</button><button class="b s" id="lx">بستن</button></div></div>
+<div class="ov" id="lib" hidden><div><h3>درس‌های من</h3><div id="lcur" hidden><b></b><button class="b s" id="lall">ذخیرهٔ تغییرات همهٔ صفحه‌ها</button><button class="b s" id="lone">ذخیرهٔ فقط صفحهٔ فعلی</button></div><input id="ln" placeholder="نام درس"><button class="b s" id="lsave">ذخیرهٔ درس فعلی</button><div id="llist"></div><button class="b s" id="lins">نصب برنامه روی دستگاه</button><button class="b s" id="lwipe" style="color:#c62828">حذف همهٔ اطلاعات برنامه</button><button class="b s" id="lx">بستن</button></div></div>
 <div class="ov" id="start" hidden><div><h3>درس امروز را انتخاب کنید</h3><div class="grid" id="tpl"></div></div></div>
 <div id="toast"></div><button id="zm" hidden style="position:fixed;left:10px;top:112px;z-index:4;font:inherit;padding:6px 12px;border-radius:16px;border:1px solid #ccc;background:#fff;color:#222" onclick="VW.z=1;VW.x=VW.y=0;reView()"></button><button id="xt" hidden></button>
 <div id="pbar"><button id="pgrip" aria-label="جابه‌جایی منوی PDF">⠿</button><button id="pp">قبلی</button><span><input id="pn" type="number" min="1" inputmode="numeric"> <b id="pt"></b></span><button id="pnx">بعدی</button><button id="ptn">ورق با یک انگشت: خاموش</button><button id="pdr">کشیدن به راست = بعدی</button><button id="pz1">＋</button><button id="pz2">－</button><button id="pft">جا‌گیری</button><button id="pmv">جابه‌جایی</button><button id="pcl">بستن</button><button id="pmin" aria-label="کوچک یا بزرگ کردن منو">⋯</button></div>
@@ -189,6 +189,11 @@ for(const l of `رسم جدول~Table
 ندارد~No
 کادر بازخورد معلم~Teacher feedback box
 سؤال‌ها (هر سطر برای یک خانه)~Questions (one line per box)`.split('\n')){const[a,b]=l.split('~');DIC[a]??=b}
+for(const l of `ذخیرهٔ تغییرات همهٔ صفحه‌ها~Save changes of all pages
+ذخیرهٔ فقط صفحهٔ فعلی~Save current page only
+ذخیرهٔ تغییرات در درس فعلی~Save changes to current lesson
+درسی باز نیست؛ اول یک درس را باز یا ذخیره کنید~No lesson is open; open or save one first
+این درس دیگر وجود ندارد~This lesson no longer exists`.split('\n')){const[a,b]=l.split('~');DIC[a]??=b}
 function TR(t){if(!EN_||!t)return t;const c=t.trim();if(DIC[c])return t.replace(c,DIC[c]);const m=c.match(/^([^A-Za-z\u0621-\u06CC۰-۹]*)(.*)$/);if(m&&DIC[m[2]])return m[1]+DIC[m[2]];
  return t.replace(/\s*\|\s*نمونهٔ.*/,'').replace(/^فونت «(.*)» حذف شود؟$/,'Delete font “$1”?').replace(/^درس «(.*)» حذف شود؟$/,'Delete lesson “$1”?').replace('فونت اضافه شد:','Fonts added:').replace('(بعضی فایل‌ها خوانده نشد)','(some files failed)').replace(/^درس (?=[۰-۹])/,'Lesson ').replace(/ از /,' / ').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d))}
 function setLang(){try{localStorage.lang=EN_?'fa':'en'}catch(e){return}clearTimeout(st);snap();save();setTimeout(()=>location.reload(),500)}
@@ -338,15 +343,17 @@ function centre(o){const[a,,c]=worldBox(o);o.x+=ctr.x-(a+c)/2;upd(o)}
 function reView(){layout();drawSel();const z=$('#zm');z.hidden=VW.z==1&&!VW.x&&!VW.y;z.textContent=Math.round(VW.z*100)+'% ⟲'}
 function zoomPan(cx,cy,f,dx=0,dy=0){const wx=VX+cx/K,wy=VY+cy/K,z=clamp(VW.z*f,.1,8),k=K*z/VW.z,bx=VX-VW.x+W/K/2,by=VY-VW.y+H/K/2;
   VW.z=z;VW.x=wx-(cx+dx)/k-bx+W/k/2;VW.y=wy-(cy+dy)/k-by+H/k/2;reView()}
-{const F=new Map();let g=false,mid=null;const on=(n,f)=>addEventListener(n,f,{capture:true,passive:false});
+{const F=new Map();let g=false,mid=null,gs=null;const on=(n,f)=>addEventListener(n,f,{capture:true,passive:false});
  const info=()=>{const[a,b]=[...F.values()];return{x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,d:Math.hypot(a[0]-b[0],a[1]-b[1])||1}};
  on('pointerdown',e=>{if(!board.contains(e.target))return;if(e.button==1){mid=[e.clientX,e.clientY];e.preventDefault();e.stopPropagation();return}
   if(e.pointerType!='touch')return;if(e.isPrimary)F.clear();F.set(e.pointerId,[e.clientX,e.clientY]);if(F.size<2)return;e.stopPropagation();
-  if(!g){g=true;if(drag){drag.o.x=drag.ox;drag.o.y=drag.oy;setT(drag.o)}drawing=drag=hd=tw=null;eraseOn=false;LV.setAttribute('d','');pid=-1}});
+  if(!g){g=true;gs={z:VW.z,x:VW.x,y:VW.y,c:info(),l:null,done:0};if(drag){drag.o.x=drag.ox;drag.o.y=drag.oy;setT(drag.o)}drawing=drag=hd=tw=null;eraseOn=false;LV.setAttribute('d','');pid=-1}});
  on('pointermove',e=>{if(mid){zoomPan(mid[0],mid[1],1,e.clientX-mid[0],e.clientY-mid[1]);mid=[e.clientX,e.clientY];e.stopPropagation();return}
   if(!F.has(e.pointerId))return;if(!g){F.set(e.pointerId,[e.clientX,e.clientY]);return}e.stopPropagation();
-  if(F.size<2)return;const a=info();F.set(e.pointerId,[e.clientX,e.clientY]);const b=info();zoomPan(a.x,a.y,b.d/a.d,b.x-a.x,b.y-a.y)});
- const end=e=>{if(mid){mid=null;e.stopPropagation();return}if(!F.delete(e.pointerId)||!g)return;e.stopPropagation();if(!F.size){g=false;pid=null}};
+  if(F.size<2)return;const a=info();F.set(e.pointerId,[e.clientX,e.clientY]);const b=info();gs.l=b;zoomPan(a.x,a.y,b.d/a.d,b.x-a.x,b.y-a.y)});
+ const end=e=>{if(mid){mid=null;e.stopPropagation();return}if(!F.delete(e.pointerId)||!g)return;e.stopPropagation();
+  if(!gs.done){gs.done=1;if(pdfSt&&gs.l){const dx=gs.l.x-gs.c.x,dy=gs.l.y-gs.c.y;if(Math.abs(Math.log(gs.l.d/gs.c.d))<.12&&Math.hypot(dx,dy)>60){Object.assign(VW,{z:gs.z,x:gs.x,y:gs.y});reView();swipe(dx,dy)}}}
+  if(!F.size){g=false;pid=null;tps.clear();two=null}};
  on('pointerup',end);on('pointercancel',end);
  on('wheel',e=>{if(!board.contains(e.target))return;e.preventDefault();const m=e.deltaMode?30:1;e.shiftKey?zoomPan(0,0,1,-(e.deltaY||e.deltaX)*m,0):zoomPan(e.clientX,e.clientY,Math.exp(-e.deltaY*m*.0015))})}
 function allBox(){let[a,b,c,d]=[VX,VY,VX+W/K,VY+H/K];if(objs.length){[a,b,c,d]=[1e9,1e9,-1e9,-1e9];for(const o of objs){const q=worldBox(o);a=Math.min(a,q[0]-30);b=Math.min(b,q[1]-30);c=Math.max(c,q[2]+30);d=Math.max(d,q[3]+30)}}return{x:a,y:b,w:c-a,h:d-b}}
@@ -677,7 +684,7 @@ $('#ptn').onclick=()=>{turn=!turn;$('#ptn').classList.toggle('on',turn);$('#ptn'
 $('#pdr').onclick=()=>{flipR=!flipR;$('#pdr').textContent=flipR?'کشیدن به راست = بعدی':'کشیدن به چپ = بعدی'};
 const tps=new Map();let two=null;
 ['pointerdown','pointermove'].forEach(t=>board.addEventListener(t,e=>{if(e.pointerType!='touch')return;if(t=='pointermove'){if(tps.has(e.pointerId))tps.get(e.pointerId).c=[e.clientX,e.clientY];return}
- tps.set(e.pointerId,{s:[e.clientX,e.clientY],c:[e.clientX,e.clientY]});
+ if(e.isPrimary){tps.clear();two=null}tps.set(e.pointerId,{s:[e.clientX,e.clientY],c:[e.clientX,e.clientY]});
  if(tps.size==2&&pdfSt){two=1;if(drawing){drawing=null;LV.setAttribute('d','')}if(drag){drag.o.x=drag.ox;drag.o.y=drag.oy;setT(drag.o);drawSel();drag=null}}},true));
 const tend=e=>{if(e.pointerType!='touch'||!tps.has(e.pointerId))return;if(two&&tps.size==2){const v=[...tps.values()],dx=(v[0].c[0]-v[0].s[0]+v[1].c[0]-v[1].s[0])/2,dy=(v[0].c[1]-v[0].s[1]+v[1].c[1]-v[1].s[1])/2;swipe(dx,dy)}tps.delete(e.pointerId);if(!tps.size)two=null};
 board.addEventListener('pointerup',tend,true);board.addEventListener('pointercancel',tend,true);
@@ -705,7 +712,7 @@ $('#pcl').onclick=()=>{if(confirm('PDF بسته شود؟ یادداشت‌های
 async function gotoPg(o,n){if(!pdfs[o.pdf]&&!pbuf[o.pdf])return toast('برای تغییر صفحه، PDF را دوباره وارد کنید');n=clamp(n,1,o.np);if(n==o.pg)return;try{const r=await pdfPage(o.pdf,n);o.src=r.src;o.h=o.w*r.r;o.pg=n;upd(o)}catch(e){toast('خطا در بارگذاری صفحه')}}
 $('#fi').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(f.type=='application/pdf'||/\.pdf$/i.test(f.name)){addPdf(f);return}
  const r=new FileReader();r.onerror=()=>toast('فایل خوانده نشد');r.onload=()=>{if(bgPick){bgPick=0;bg('#fff',`url(${r.result})`,'cover');return}const im=new Image();im.onload=()=>{const k=Math.min(1,1400/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);
- const dw=Math.min(340,ctr.w*.7);setMode('select');add({t:'img',src:c.toDataURL(f.type=='image/png'?'image/png':'image/jpeg',.88),w:dw,h:dw*c.height/c.width})};im.onerror=()=>toast('این فایل تصویر نیست یا قابل خواندن نیست');im.src=r.result};r.readAsDataURL(f)};
+ const dw=Math.min(340,ctr.w*.7);add({t:'img',src:c.toDataURL(f.type=='image/png'?'image/png':'image/jpeg',.88),w:dw,h:dw*c.height/c.width});setMode('pen');toast(EN_?'Image added: write on it with the pen':'تصویر اضافه شد؛ با قلم روی آن بنویسید')};im.onerror=()=>toast('این فایل تصویر نیست یا قابل خواندن نیست');im.src=r.result};r.readAsDataURL(f)};
 let vs=1,vx=0,vy=0,pd=0;const vps=new Map(),vw=$('#vw');
 const vt=()=>{$('#vi').style.transform=`translate(${vx}px,${vy}px) scale(${vs})`};
 function openViewer(src){$('#vi').src=src;vs=1;vx=vy=0;vt();vw.hidden=false}
@@ -876,7 +883,7 @@ async function savePdf(){const S=pdfSt,cimg=pdfImg();toast('در حال ساخت
   if(!doc)doc=new jspdf.jsPDF({unit:'pt',format:f,orientation:or});else doc.addPage(f,or);doc.addImage(c.toDataURL('image/jpeg',.9),'JPEG',0,0,f[0],f[1])}
  down(doc.output('blob'),'dars-'+Date.now()+'.pdf');toast('PDF ذخیره شد')}
 async function saveChanges(){if(pBusy)return;try{if(pdfSt&&pdfImg())return await savePdf();const im=objs.find(o=>o.t=='img');png(await shot(objs,im?bounds(im):full(),im?Math.max(2,1400/(im.w*im.s)):2,BGV),im?'tasvir':'takhte')}catch(e){toast('ذخیره نشد؛ برای PDF بار اول اینترنت لازم است')}}
-const saveMenu=()=>openMenu('more',[['ذخیره',[['فقط نوشته، بدون پس‌زمینه (PNG)',()=>saveText().catch(()=>toast('ذخیره نشد'))],['ذخیرهٔ تغییرات تصویر / PDF',saveChanges],['PNG کل تخته',async()=>{try{const q=allBox();png(await shot(objs,q,Math.min(2,4000/Math.max(q.w,q.h)),BGV),'takhte')}catch(e){toast('ذخیره نشد')}}]]]]);
+const saveMenu=()=>openMenu('more',[['ذخیره',[['ذخیرهٔ تغییرات در درس فعلی',()=>lessonUpdate(0)],['فقط نوشته، بدون پس‌زمینه (PNG)',()=>saveText().catch(()=>toast('ذخیره نشد'))],['ذخیرهٔ تغییرات تصویر / PDF',saveChanges],['PNG کل تخته',async()=>{try{const q=allBox();png(await shot(objs,q,Math.min(2,4000/Math.max(q.w,q.h)),BGV),'takhte')}catch(e){toast('ذخیره نشد')}}]]]]);
 /* ---------- user fonts (licensed files) ---------- */
 let UF={};
 const FA_N={dana:'دانا',peyda:'پیدا',pinar:'پینار'};
@@ -936,13 +943,22 @@ const st_=m=>db.transaction('k',m).objectStore('k');
 const req=r=>new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 const mapPage=(p,f)=>({...p,j:p.j&&f(p.j),pdf:p.pdf&&{...p.pdf,ann:Object.fromEntries(Object.entries(p.pdf.ann).map(([k,a])=>[k,{...a,j:f(a.j)}]))}});
 const expand=j=>JSON.stringify(unpack(j)),shrink=j=>pack(JSON.parse(j));
-async function openLib(){if(!db)return toast('ذخیره‌سازی در این مرورگر در دسترس نیست');$('#lib').hidden=false;const box=$('#llist');box.innerHTML='';
+async function openLib(){lcur();if(!db)return toast('ذخیره‌سازی در این مرورگر در دسترس نیست');$('#lib').hidden=false;const box=$('#llist');box.innerHTML='';
  const keys=(await req(st_('readonly').getAllKeys())).filter(k=>String(k).startsWith('L:')).reverse();if(!keys.length)box.textContent='هنوز درسی ذخیره نکرده‌اید.';
  for(const k of keys){const l=await req(st_('readonly').get(k)),row=document.createElement('div');row.className='it';const n=document.createElement('span');n.textContent=l.name;row.appendChild(n);
-  [['باز کردن',()=>openLesson(l)],['حذف',async()=>{if(confirm('درس «'+l.name+'» حذف شود؟')){await req(st_('readwrite').delete(k));openLib()}}]].forEach(([t,f])=>{const b=document.createElement('button');b.className='b s';b.textContent=t;b.onclick=f;row.appendChild(b)});box.appendChild(row)}}
+  [['باز کردن',()=>openLesson(l,k)],['حذف',async()=>{if(confirm('درس «'+l.name+'» حذف شود؟')){if(curLesson&&curLesson.key==k)curLesson=null;await req(st_('readwrite').delete(k));openLib()}}]].forEach(([t,f])=>{const b=document.createElement('button');b.className='b s';b.textContent=t;b.onclick=f;row.appendChild(b)});box.appendChild(row)}}
+var curLesson=null;
+const lcur=()=>{const b=$('#lcur');b.hidden=!curLesson;if(curLesson)b.querySelector('b').textContent=(EN_?'Current lesson: ':'درس فعلی: ')+curLesson.name+' — '+(EN_?'page ':'صفحهٔ ')+(EN_?cur+1:fa(cur+1))};
+async function lessonUpdate(only){if(!curLesson||pBusy)return toast(EN_?'No lesson is open':'درسی باز نیست؛ اول یک درس را باز یا ذخیره کنید');snap();
+  try{const l=await req(st_('readonly').get(curLesson.key));if(!l){curLesson=null;lcur();return toast('این درس دیگر وجود ندارد')}
+    let ps;if(only){ps=l.pages.slice();const m=mapPage(pages[cur],expand);cur<ps.length?ps[cur]=m:ps.push(m)}else ps=pages.map(p=>mapPage(p,expand));
+    const bufs={...l.bufs};ps.forEach(p=>{if(p.pdf&&pbuf[p.pdf.key])bufs[p.pdf.key]=pbuf[p.pdf.key]});
+    await req(st_('readwrite').put({...l,pages:ps,bufs,uid},curLesson.key));toast(only?(EN_?'Current page saved to the lesson':'صفحهٔ فعلی در درس ذخیره شد'):(EN_?'Lesson changes saved':'تغییرات درس ذخیره شد'))}
+  catch(e){toast('ذخیره نشد؛ حافظهٔ دستگاه را بررسی کنید')}}
+$('#lall').onclick=()=>lessonUpdate(0);$('#lone').onclick=()=>lessonUpdate(1);
 $('#lsave').onclick=async()=>{if(pBusy)return;snap();const name=$('#ln').value.trim()||'درس '+new Date().toLocaleDateString('fa-IR'),ps=pages.map(p=>mapPage(p,expand)),bufs={};ps.forEach(p=>{if(p.pdf)bufs[p.pdf.key]=pbuf[p.pdf.key]});
- try{await req(st_('readwrite').put({name,pages:ps,bufs,uid},'L:'+Date.now()));$('#ln').value='';toast('درس ذخیره شد');openLib()}catch(e){toast('ذخیره نشد؛ حافظهٔ دستگاه را بررسی کنید')}};
-function openLesson(l){if(pBusy||!confirm('درس باز شود؟ صفحه‌های فعلی جایگزین می‌شوند (اگر لازم است اول ذخیره کنید).'))return;Object.assign(pbuf,l.bufs);uid=Math.max(uid,l.uid);pages=l.pages.map(p=>mapPage(p,shrink));$('#lib').hidden=true;open_(0)}
+ try{const key='L:'+Date.now();await req(st_('readwrite').put({name,pages:ps,bufs,uid},key));curLesson={key,name};$('#ln').value='';toast('درس ذخیره شد');openLib()}catch(e){toast('ذخیره نشد؛ حافظهٔ دستگاه را بررسی کنید')}};
+function openLesson(l,k){if(pBusy||!confirm('درس باز شود؟ صفحه‌های فعلی جایگزین می‌شوند (اگر لازم است اول ذخیره کنید).'))return;curLesson={key:k,name:l.name};Object.assign(pbuf,l.bufs);uid=Math.max(uid,l.uid);pages=l.pages.map(p=>mapPage(p,shrink));$('#lib').hidden=true;open_(0)}
 $('#lx').onclick=()=>$('#lib').hidden=true;
 $('#lwipe').onclick=()=>{if(!confirm('همهٔ درس‌ها، صفحه‌ها و فونت‌های اضافه‌شده برای همیشه حذف شوند؟'))return;ready=false;clearTimeout(st);db.close();db=null;const r=indexedDB.deleteDatabase('smartboard-jalal');r.onsuccess=()=>location.reload();r.onblocked=()=>toast('برنامه را در تب‌های دیگر ببندید')};
 let dp_=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp_=e});
